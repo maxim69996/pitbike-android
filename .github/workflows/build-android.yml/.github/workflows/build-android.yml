@@ -1,0 +1,68 @@
+name: Build Android APK (Godot 4.4+)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.4.1-stable"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot & Android export templates
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot ~/.local/share/godot/export_templates
+          ZIP_NAME="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          TPZ_NAME="Godot_v${GODOT_VERSION}_export_templates.tpz"
+
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${ZIP_NAME}" -o /tmp/godot/godot.zip
+          unzip -q /tmp/godot/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${TPZ_NAME}" -o /tmp/godot/templates.tpz
+          unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl
+          mv /tmp/godot/tpl/templates/* ~/.local/share/godot/export_templates/
+
+      - name: Ensure Android export preset exists
+        run: |
+          cat > export_presets.cfg <<'EOF'
+          [preset.0]
+
+          name="Android"
+          platform="Android"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.json"
+          export_path="build/pitbike_debug.apk"
+          script_export_mode=1
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          architectures/arm64-v8a=true
+          architectures/armeabi-v7a=false
+          architectures/x86_64=false
+          architectures/x86=false
+          screen/orientation=5
+          xr_features/xr_mode=0
+          permissions/vibrate=true
+          application/config_version_code=1
+          application/config_version_name="0.3.0"
+          EOF
+
+      - name: Export debug APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/pitbike_debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitbike-android-apk
+          path: build/pitbike_debug.apk
