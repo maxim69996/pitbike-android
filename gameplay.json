@@ -1,0 +1,324 @@
+{
+ "patrol_car": {
+  "mass_kg": 1600,
+  "com_y_from_axle_m": -0.15,
+  "suspension": {
+   "rest_m": 0.18,
+   "travel_clamp_m": 0.12,
+   "stiffness": 38,
+   "damp_compress": 4.2,
+   "damp_rebound": 5.5
+  },
+  "anti_roll_n_per_m": 18000,
+  "steer_deg_by_kmh": [
+   [
+    0,
+    34
+   ],
+   [
+    30,
+    20
+   ],
+   [
+    60,
+    10
+   ],
+   [
+    100,
+    6
+   ]
+  ],
+  "max_yaw_rate_rad_s": 1.6,
+  "flip_recovery_impulse": false,
+  "ground_snap_m": 0.15
+ },
+ "wheelie_fsm": {
+  "archetypes": [
+   "fast_rider",
+   "cocky",
+   "taunter"
+  ],
+  "states": {
+   "cruise": [
+    {
+     "to": "risk_check",
+     "if": "speed_kmh in 15..45 and (straight_m > 25 or in_taunt_zone) and cooldown == 0"
+    }
+   ],
+   "risk_check": [
+    {
+     "to": "lift",
+     "if": "clear_ahead_m > 20 and not curb_ahead"
+    },
+    {
+     "to": "cruise",
+     "if": "else"
+    }
+   ],
+   "lift": [
+    {
+     "to": "balance",
+     "if": "pitch_deg >= 25"
+    },
+    {
+     "to": "drop",
+     "if": "time_s > 1.5"
+    }
+   ],
+   "balance": [
+    {
+     "to": "taunt",
+     "if": "time_s > 0.8"
+    },
+    {
+     "to": "drop",
+     "if": "pitch_deg > 55 or clear_ahead_m < 8"
+    }
+   ],
+   "taunt": [
+    {
+     "to": "drop",
+     "if": "time_s > 3 or pitch_deg > 55 or clear_ahead_m < 8"
+    }
+   ],
+   "drop": [
+    {
+     "to": "cruise",
+     "if": "front_wheel_grounded"
+    }
+   ]
+  },
+  "pitch_control": {
+   "target_deg": 35,
+   "kp": 0.04,
+   "kd": 0.01,
+   "over": "rear_brake",
+   "under": "throttle"
+  },
+  "taunts": [
+   "Смотри, как могу, дед!",
+   "АХАХА, на заднем ухожу!",
+   "Чё, на своей колымаге так сможешь?",
+   "Эй, зацени вилли! Не догонишь!",
+   "Газуй-газуй, я уже на заднем!"
+  ]
+ },
+ "dialogue_graph": {
+  "rules": {
+   "interrupt_if_priority_higher": true,
+   "turn_gap_s": [
+    0.1,
+    0.5
+   ],
+   "anti_repeat_last": 3
+  },
+  "nodes": [
+   {
+    "id": "spot",
+    "trigger": "kids_near_bikes",
+    "priority": 1,
+    "turns": [
+     [
+      "kid1",
+      "Смотри, какие питбайки стоят."
+     ],
+     [
+      "kid2",
+      "Давай попробуем забрать один."
+     ],
+     [
+      "kid3",
+      "Только смотри, чтобы охранник не увидел."
+     ]
+    ],
+    "next": "warn",
+    "pools": [
+     "guard_approach"
+    ]
+   },
+   {
+    "id": "warn",
+    "trigger": "guard_sees_touch",
+    "priority": 3,
+    "turns": [
+     [
+      "guard",
+      "Эй, вы куда полезли?! Руки убрали от мотоциклов!"
+     ],
+     [
+      "kid1",
+      "Да чё ты орёшь, мы просто смотрим!"
+     ],
+     [
+      "guard",
+      "А ну отошли от техники!"
+     ]
+    ],
+    "next": "launch",
+    "pools": []
+   },
+   {
+    "id": "launch",
+    "trigger": "engine_started",
+    "priority": 4,
+    "turns": [
+     [
+      "kid2",
+      "Завелась! Вали отсюда!"
+     ],
+     [
+      "guard",
+      "Ты чё творишь?! А ну заглушил быстро!"
+     ],
+     [
+      "kid3",
+      "Давай, догоняй! Не поймаешь!"
+     ]
+    ],
+    "next": "car_chase",
+    "pools": [
+     "guard_escape"
+    ]
+   },
+   {
+    "id": "car_chase",
+    "trigger": "car_pursuit",
+    "priority": 2,
+    "turns": [
+     [
+      "guard",
+      "А ну прижимайся к обочине! Всё, приехали!"
+     ],
+     [
+      "kid1",
+      "Братан, сворачивай! АХАХА, он отстал!"
+     ]
+    ],
+    "next": "grab",
+    "pools": [
+     "guard_car",
+     "kids_taunt"
+    ]
+   },
+   {
+    "id": "grab",
+    "trigger": "caught",
+    "priority": 5,
+    "turns": [
+     [
+      "guard",
+      "Стой, я сказал!"
+     ],
+     [
+      "kid2",
+      "Ладно, ладно, всё! Да отпусти ты! Мы больше не будем!"
+     ]
+    ],
+    "next": null,
+    "pools": []
+   }
+  ],
+  "pools": {
+   "guard_approach": {
+    "speaker": "guard",
+    "trigger": "kids_near_bikes",
+    "priority": 2,
+    "lines": [
+     "Вы чё тут забыли?",
+     "Я за вами слежу, даже не думайте!",
+     "Мальчики, сюда не надо лезть!"
+    ]
+   },
+   "guard_escape": {
+    "speaker": "guard",
+    "trigger": "bike_launched",
+    "priority": 4,
+    "lines": [
+     "ЭЙ! СТОЯТЬ!",
+     "А НУ ВЕРНУЛИ МОТОЦИКЛ!",
+     "КУДА ПОЕХАЛИ?!",
+     "Я ВАС ДОГОНЮ!",
+     "ВЫ ЧЁ ТВОРИТЕ?!"
+    ]
+   },
+   "guard_car": {
+    "speaker": "guard",
+    "trigger": "car_pursuit",
+    "priority": 2,
+    "lines": [
+     "Я тебя всё равно догоню!",
+     "Хватит уже гонять!",
+     "Остановились быстро!",
+     "Никуда не денетесь!"
+    ]
+   },
+   "kids_taunt": {
+    "speaker": "kid",
+    "trigger": "riding_chased",
+    "priority": 2,
+    "lines": [
+     "Быстрее, быстрее!",
+     "Давай, газуй!",
+     "Он за нами едет!",
+     "Да он отстал уже!",
+     "Всё, давай, уходим!",
+     "Он реально за нами гонится!",
+     "Топи, топи!",
+     "Не стой, поехали!"
+    ]
+   }
+  }
+ },
+ "capture": {
+  "no_hard_cut": true,
+  "no_gore": true,
+  "hold_points": [
+   "jacket_sleeve",
+   "jacket_shoulder"
+  ],
+  "phases": [
+   {
+    "id": "intercept",
+    "exit": "bike_speed_kmh < 3"
+   },
+   {
+    "id": "grab_and_lock",
+    "exit": "kid_stops_struggling"
+   },
+   {
+    "id": "take_keys",
+    "exit": "keys_in_guard_hand"
+   },
+   {
+    "id": "exchange",
+    "exit": "lines_done",
+    "turns": [
+     [
+      "guard",
+      "Всё, приехали! Руки держи, чтобы я видел! Ключи сюда быстро!"
+     ],
+     [
+      "kid",
+      "Ладно, ладно, всё! Да отпусти ты, больно же!"
+     ],
+     [
+      "guard",
+      "А когда на заднем летал и орал — не страшно было? Щас родители приедут, посмотрим!"
+     ],
+     [
+      "kid",
+      "Блин, мы реально больше не будем, честно! Просто покататься хотели..."
+     ],
+     [
+      "guard",
+      "Покатались, блин. Пошли за периметр, а технику я забираю."
+     ]
+    ]
+   },
+   {
+    "id": "escort_and_patrol",
+    "exit": "guard_at_lot"
+   }
+  ]
+ }
+}
